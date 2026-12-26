@@ -1,13 +1,14 @@
 {
   "version": 1,
-  "updated_at": null,
+  "updated_at": "2026-12-26T21:58:37Z",
   "repo": "dostoevskydmitrycyka/sigma-edits",
   "release_tag": "sigma-clips",
   "stats": {
     "total_clips": 0,
-    "last_run_at": null,
-    "last_run_status": "idle",
-    "last_run_message": "Awaiting first cloud workflow run."
+    "last_run_at": "2026-12-26T21:58:37Z",
+    "last_run_status": "partial_error",
+    "last_run_created": 0,
+    "last_run_message": "alakh-sir-aura/47H01638-9w: All yt-dlp download strategies failed for https://www.youtube.com/watch?v=47H01638-9w: ERROR: [youtube] 47H01638-9w: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentica"
   },
   "clips": []
 }
