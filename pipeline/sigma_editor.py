@@ -313,6 +313,7 @@ def render_sigma_edit(
     watermark_override: Optional[str] = None,
     sticker_override: Optional[str] = None,
     music_override: Optional[str] = None,
+    chunks_override: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """
     Renders one complete sigma/aura edit MP4 + thumbnail and returns rich metadata.
@@ -390,7 +391,11 @@ def render_sigma_edit(
     cw, ch, ox, oy = _compute_static_crop(in_w, in_h, out_w, out_h, cx, cy)
 
     # 3. Transcribe & build two-layer neon glow ASS captions
-    chunks = transcribe_clip(raw_seg, caption_language=caption_lang, model_size="base") if has_audio else []
+    chunks = (
+        chunks_override
+        if chunks_override is not None
+        else (transcribe_clip(raw_seg, caption_language=caption_lang, model_size="base") if has_audio else [])
+    )
     ass_path = str(work_dir / "neon_captions.ass")
     _build_neon_glow_ass(
         chunks=chunks,

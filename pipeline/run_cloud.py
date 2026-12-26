@@ -128,6 +128,7 @@ def main() -> int:
     parser.add_argument("--sticker", default="", help="Optional sticker pack override")
     parser.add_argument("--music", default="", help="Optional music style override")
     parser.add_argument("--dry-run", action="store_true", help="Render locally in work/ without uploading to Release")
+    parser.add_argument("--smoke-test", action="store_true", help="Verify FFmpeg/libass/phonk/sticker stack using a synthetic test clip")
     args = parser.parse_args()
 
     config = _load_json(CONFIG_PATH, {"defaults": {}, "niches": []})
@@ -136,6 +137,46 @@ def main() -> int:
     repo = os.environ.get("REPO_NAME") or defaults.get("github_repo", "sigma-edits")
     release_tag = defaults.get("release_tag", "sigma-clips")
     gh_token = os.environ.get("GITHUB_TOKEN", "").strip()
+
+    if args.smoke_test:
+        WORK_ROOT.mkdir(parents=True, exist_ok=True)
+        smoke_dir = WORK_ROOT / "smoke"
+        smoke_dir.mkdir(parents=True, exist_ok=True)
+        src_mp4 = str(smoke_dir / "src.mp4")
+        out_mp4 = str(smoke_dir / "sigma_smoke.mp4")
+        out_jpg = str(smoke_dir / "sigma_smoke.jpg")
+        # Create a 12s animated test source clip with audio
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                "-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=30:duration=12",
+                "-f", "lavfi", "-i", "sine=frequency=260:sample_rate=44100:duration=12",
+                "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+                "-c:a", "aac", "-shortest", src_mp4,
+            ],
+            check=True,
+            timeout=60,
+        )
+        niche = (config.get("niches") or [{}])[0]
+        sample_chunks = [
+            {"start": 0.4, "end": 2.4, "text": "HAM TO BHAI"},
+            {"start": 2.6, "end": 5.0, "text": "NA CA BAN PAYE"},
+            {"start": 5.2, "end": 7.8, "text": "SIGMA AURA DROP"},
+        ]
+        meta = render_sigma_edit(
+            source_video_path=src_mp4,
+            start_sec=0.0,
+            end_sec=12.0,
+            drop_offset_sec=8.4,
+            output_mp4_path=out_mp4,
+            output_thumb_path=out_jpg,
+            niche=niche,
+            work_dir=smoke_dir / "edit",
+            watermark_override=args.watermark.strip() or "@sigma_preview",
+            chunks_override=sample_chunks,
+        )
+        print("SMOKE_TEST_OK:", json.dumps(meta, indent=2))
+        return 0
 
     catalog = _load_json(
         CATALOG_PATH,
@@ -286,6 +327,12 @@ def main() -> int:
     catalog["release_tag"] = release_tag
     catalog["clips"] = new_clips + catalog.get("clips", [])
     status = "success" if new_clips else ("partial_error" if errors else "no_new_clips")
+    friendly_err = errors[0][:240] if errors else "No unseen clips matched the niche search queries."
+    if errors and any("not a bot" in e.lower() or "sign in to confirm" in e.lower() for e in errors):
+        friendly_err = (
+            "YouTube requested sign-in on GitHub Actions' runner IP (bot check). "
+            "Add your exported cookies as GitHub Secret YTDLP_COOKIES_B64 or supply direct MP4 URLs."
+        )
     catalog["stats"] = {
         "total_clips": len(catalog["clips"]),
         "last_run_at": _now_iso(),
@@ -294,7 +341,7 @@ def main() -> int:
         "last_run_message": (
             f"Rendered {len(new_clips)} cloud sigma edit(s)."
             if new_clips
-            else (errors[0][:240] if errors else "No unseen clips matched the niche search queries.")
+            else friendly_err
         ),
     }
 
