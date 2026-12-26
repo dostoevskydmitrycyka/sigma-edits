@@ -1,0 +1,109 @@
+name: Cloud Sigma Clipper
+
+on:
+  workflow_dispatch:
+    inputs:
+      niche:
+        description: "Niche slug (alakh-sir-aura, indian-sigma-hustle, epic-aura-moments, or all)"
+        required: true
+        default: "alakh-sir-aura"
+      count:
+        description: "Number of clips to create per niche (1-5)"
+        required: true
+        default: "1"
+      custom_urls:
+        description: "Optional YouTube URL(s) separated by space/comma (leave blank for auto internet search)"
+        required: false
+        default: ""
+      watermark:
+        description: "Optional watermark handle override (e.g. @yourpage)"
+        required: false
+        default: ""
+      sticker:
+        description: "Sticker pack override (blank=niche default, aura_blue_emoji, skull, crown, none)"
+        required: false
+        default: ""
+      music:
+        description: "Music style override (blank=niche default, phonk_hard, brazilian_funk, dark_sigma)"
+        required: false
+        default: ""
+  schedule:
+    - cron: "17 */12 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sigma-clipper-run
+  cancel-in-progress: false
+
+jobs:
+  clip-and-edit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: pipeline/requirements.txt
+
+      - name: Set up Node.js 20 (for yt-dlp JS challenge solver)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install FFmpeg and font packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-liberation fontconfig
+          fc-cache -f || true
+
+      - name: Cache Whisper model weights
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: whisper-models-base-v1
+
+      - name: Install Python pipeline dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r pipeline/requirements.txt
+          pip install --upgrade yt-dlp
+
+      - name: Run cloud discovery, sigma editing & Release upload
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          YTDLP_COOKIES_B64: ${{ secrets.YTDLP_COOKIES_B64 }}
+          REPO_OWNER: ${{ github.repository_owner }}
+          REPO_NAME: ${{ github.event.repository.name }}
+        run: |
+          python -m pipeline.run_cloud \
+            --niche "${{ github.event.inputs.niche || 'all' }}" \
+            --count "${{ github.event.inputs.count || '1' }}" \
+            --urls "${{ github.event.inputs.custom_urls || '' }}" \
+            --watermark "${{ github.event.inputs.watermark || '' }}" \
+            --sticker "${{ github.event.inputs.sticker || '' }}" \
+            --music "${{ github.event.inputs.music || '' }}"
+
+      - name: Commit updated catalog.json
+        if: always()
+        run: |
+          if [ -n "$(git status --porcelain data/catalog.json)" ]; then
+            git config user.name "sigma-edits-bot"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/catalog.json
+            git commit -m "chore(catalog): add new cloud sigma edits [skip ci]"
+            git pull --rebase origin main || true
+            git push origin main
+          else
+            echo "No catalog changes to commit."
+          fi

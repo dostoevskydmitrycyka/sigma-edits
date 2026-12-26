@@ -1,0 +1,10 @@
+yt-dlp>=2026.10.26
+faster-whisper>=1.1.0
+opencv-python-headless>=4.10.0
+numpy>=1.26.0
+scipy>=1.13.0
+pillow>=10.4.0
+librosa>=0.10.2
+soundfile>=0.12.1
+indic-transliteration>=2.3.50
+requests>=2.32.0

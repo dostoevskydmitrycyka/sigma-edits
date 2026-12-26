@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "updated_at": null,
+  "repo": "dostoevskydmitrycyka/sigma-edits",
+  "release_tag": "sigma-clips",
+  "stats": {
+    "total_clips": 0,
+    "last_run_at": null,
+    "last_run_status": "idle",
+    "last_run_message": "Awaiting first cloud workflow run."
+  },
+  "clips": []
+}
