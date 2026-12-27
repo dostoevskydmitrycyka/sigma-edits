@@ -1,0 +1,102 @@
+name: Daily YouTube Shorts Auto-Poster
+
+on:
+  schedule:
+    # Runs daily at 03:30 UTC (09:00 AM IST)
+    - cron: '30 3 * * *'
+  workflow_dispatch:
+    inputs:
+      youtube_url:
+        description: 'Optional YouTube URL (leave blank to auto-search topics)'
+        required: false
+        type: string
+        default: ''
+      topic:
+        description: 'Optional search topic override'
+        required: false
+        type: string
+        default: ''
+      clips_count:
+        description: 'How many Shorts to create & post (1-3)'
+        required: false
+        type: string
+        default: '3'
+      dry_run:
+        description: 'Dry run (render & save artifact only, do not upload)'
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: daily-youtube-shorts
+  cancel-in-progress: false
+
+jobs:
+  create-and-post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: requirements-cloud.txt
+
+      - name: Set up Node.js (for yt-dlp extraction)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install FFmpeg and fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-liberation fonts-dejavu-core libsndfile1
+
+      - name: Install Python dependencies
+        run: pip install -r requirements-cloud.txt
+
+      - name: Restore processed video history
+        uses: actions/cache/restore@v4
+        with:
+          path: cloud_state.json
+          key: shorts-state-${{ github.run_id }}
+          restore-keys: |
+            shorts-state-
+
+      - name: Generate and post daily YouTube Shorts
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          YOUTUBE_PRIVACY_STATUS: ${{ vars.YOUTUBE_PRIVACY_STATUS || 'public' }}
+          TOPICS: ${{ vars.TOPICS || 'discipline motivation podcast interview,mindset success podcast clip,self improvement podcast conversation' }}
+          YOUTUBE_URLS: ${{ vars.YOUTUBE_URLS || '' }}
+          MUSIC_URL: ${{ vars.MUSIC_URL || '' }}
+          PRESET_ID: ${{ vars.PRESET_ID || 'motivational_sigma' }}
+          CLIPS_PER_DAY: ${{ inputs.clips_count || vars.CLIPS_PER_DAY || '3' }}
+          INPUT_URL: ${{ inputs.youtube_url || '' }}
+          INPUT_TOPIC: ${{ inputs.topic || '' }}
+          DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
+        run: python3 cloud_runner.py
+
+      - name: Save processed video history
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: cloud_state.json
+          key: shorts-state-${{ github.run_id }}
+
+      - name: Upload run summary (and MP4s if dry-run or YouTube secrets not yet set)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-shorts-${{ github.run_number }}
+          path: cloud_outputs/
+          if-no-files-found: ignore
+          retention-days: 7

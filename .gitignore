@@ -21,3 +21,7 @@ web/.vercel/
 .DS_Store
 *.log
 *.cookies.txt
+
+# Daily YouTube Shorts cloud state & outputs
+cloud_state.json
+cloud_outputs/
