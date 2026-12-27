@@ -23,18 +23,40 @@ from typing import Any, Dict, List, Optional, Set
 
 
 def prepare_cookies_file(work_dir: Path) -> Optional[str]:
-    """Writes optional base64-encoded Netscape cookies from YTDLP_COOKIES_B64 secret."""
+    """
+    Restores YouTube cookies using the shared `YT_COOKIES_TXT` secret auto-synced
+    from `onelineclips/mycliper` (`dostoevskydmitrycyka/one-line-clipper`).
+    Also supports pre-staged `cookies.txt` or `YTDLP_COOKIES_B64` fallback.
+    """
+    work_dir.mkdir(parents=True, exist_ok=True)
+    local_cookie = Path("cookies.txt")
+    if local_cookie.exists() and local_cookie.stat().st_size > 100:
+        return str(local_cookie.resolve())
+
+    raw_txt = os.environ.get("YT_COOKIES_TXT", "").strip()
+    if raw_txt and ("\t" in raw_txt or "# Netscape" in raw_txt):
+        cookie_path = work_dir / ".yt_cookies.txt"
+        cookie_path.write_text(raw_txt + "\n", encoding="utf-8")
+        try:
+            os.chmod(cookie_path, 0o600)
+        except Exception:
+            pass
+        return str(cookie_path)
+
     raw_b64 = os.environ.get("YTDLP_COOKIES_B64", "").strip()
-    if not raw_b64:
-        return None
-    try:
-        decoded = base64.b64decode(raw_b64).decode("utf-8", errors="ignore")
-        if "# Netscape" in decoded or "\t" in decoded:
-            cookie_path = work_dir / ".yt_cookies.txt"
-            cookie_path.write_text(decoded, encoding="utf-8")
-            return str(cookie_path)
-    except Exception as exc:
-        print(f"[discover] Ignoring invalid YTDLP_COOKIES_B64: {exc}", file=sys.stderr)
+    if raw_b64:
+        try:
+            decoded = base64.b64decode(raw_b64).decode("utf-8", errors="ignore")
+            if "# Netscape" in decoded or "\t" in decoded:
+                cookie_path = work_dir / ".yt_cookies.txt"
+                cookie_path.write_text(decoded, encoding="utf-8")
+                try:
+                    os.chmod(cookie_path, 0o600)
+                except Exception:
+                    pass
+                return str(cookie_path)
+        except Exception as exc:
+            print(f"[discover] Ignoring invalid YTDLP_COOKIES_B64: {exc}", file=sys.stderr)
     return None
 
 
@@ -195,8 +217,10 @@ def download_video(
 
     strategies = [
         ("default", None),
-        ("tv_android", "youtube:player_client=tv,android"),
-        ("ios_web", "youtube:player_client=ios,web"),
+        ("tv_web_safari", "youtube:player_client=tv,web_safari"),
+        ("mweb_tv", "youtube:player_client=mweb,tv"),
+        ("android_vr_ios", "youtube:player_client=android_vr,ios"),
+        ("web_embedded_tv", "youtube:player_client=web_embedded,tv"),
     ]
     last_err = ""
     for label, ext_arg in strategies:
@@ -205,6 +229,10 @@ def download_video(
             "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[height<=720][ext=mp4]/best[height<=720]/best",
             "--merge-output-format",
             "mp4",
+            "--js-runtimes",
+            "node",
+            "--remote-components",
+            "ejs:github",
             "--write-info-json",
             "-o",
             out_tmpl,

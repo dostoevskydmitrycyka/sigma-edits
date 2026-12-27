@@ -330,8 +330,8 @@ def main() -> int:
     friendly_err = errors[0][:240] if errors else "No unseen clips matched the niche search queries."
     if errors and any("not a bot" in e.lower() or "sign in to confirm" in e.lower() for e in errors):
         friendly_err = (
-            "YouTube requested sign-in on GitHub Actions' runner IP (bot check). "
-            "Add your exported cookies as GitHub Secret YTDLP_COOKIES_B64 or supply direct MP4 URLs."
+            "YouTube requested sign-in on GitHub's runner IP. "
+            "Refresh YouTube login in MyCliper and click 'Sync YT Secret -> Both Repos' to update YT_COOKIES_TXT."
         )
     catalog["stats"] = {
         "total_clips": len(catalog["clips"]),
@@ -350,8 +350,8 @@ def main() -> int:
     else:
         print(json.dumps({"dry_run_new_clips": new_clips, "errors": errors}, indent=2))
 
-    # Cleanup downloaded secrets/temp files
-    if cookies_path and os.path.exists(cookies_path):
+    # Cleanup downloaded secrets/temp files (only delete .yt_cookies.txt created by us)
+    if cookies_path and os.path.basename(cookies_path) == ".yt_cookies.txt" and os.path.exists(cookies_path):
         try:
             os.remove(cookies_path)
         except Exception:
