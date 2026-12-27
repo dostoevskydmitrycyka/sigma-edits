@@ -176,6 +176,25 @@ def main() -> int:
             chunks_override=sample_chunks,
         )
         print("SMOKE_TEST_OK:", json.dumps(meta, indent=2))
+        if os.environ.get("VERIFY_RELEASE_UPLOAD") == "1" and gh_token:
+            rel = _ensure_github_release(owner, repo, release_tag, gh_token)
+            if not rel:
+                raise RuntimeError("Release ensure failed during smoke test.")
+            test_name = "_smoke_upload_check.jpg"
+            test_file = str(smoke_dir / test_name)
+            shutil.copy2(out_jpg, test_file)
+            up_url = _upload_release_asset(rel, test_file, "image/jpeg", gh_token)
+            if not up_url:
+                raise RuntimeError("Release asset upload failed during smoke test.")
+            check = requests.head(up_url, allow_redirects=True, timeout=20)
+            print("RELEASE_UPLOAD_CHECK_HTTP:", check.status_code, up_url)
+            # Clean up temporary smoke-check asset so sigma-clips stays spotless
+            headers = {"Authorization": f"Bearer {gh_token}", "Accept": "application/vnd.github+json"}
+            assets = requests.get(f"https://api.github.com/repos/{owner}/{repo}/releases/{rel['id']}/assets", headers=headers, timeout=20).json()
+            for a in assets if isinstance(assets, list) else []:
+                if a.get("name") == test_name:
+                    requests.delete(f"https://api.github.com/repos/{owner}/{repo}/releases/assets/{a['id']}", headers=headers, timeout=20)
+                    print("RELEASE_UPLOAD_CHECK_CLEANED:", a["id"])
         return 0
 
     catalog = _load_json(

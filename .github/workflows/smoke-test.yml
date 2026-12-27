@@ -13,6 +13,8 @@ jobs:
   smoke-test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -27,7 +29,12 @@ jobs:
           fc-cache -f || true
       - name: Install Python deps
         run: pip install -r pipeline/requirements.txt
-      - name: Render synthetic sigma edit end-to-end
+      - name: Render synthetic sigma edit and verify Release upload pipeline
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO_OWNER: ${{ github.repository_owner }}
+          REPO_NAME: ${{ github.event.repository.name }}
+          VERIFY_RELEASE_UPLOAD: "1"
         run: python -m pipeline.run_cloud --smoke-test
       - name: Upload smoke test clip artifact
         uses: actions/upload-artifact@v4
