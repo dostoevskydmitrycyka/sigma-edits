@@ -1,14 +1,14 @@
 {
   "version": 1,
-  "updated_at": "2026-12-28T06:36:46Z",
+  "updated_at": "2026-12-28T22:41:33Z",
   "repo": "dostoevskydmitrycyka/sigma-edits",
   "release_tag": "sigma-clips",
   "stats": {
     "total_clips": 0,
-    "last_run_at": "2026-12-28T06:36:46Z",
+    "last_run_at": "2026-12-28T22:41:33Z",
     "last_run_status": "partial_error",
     "last_run_created": 0,
-    "last_run_message": "YouTube requested sign-in on GitHub's runner IP. Refresh YouTube login in MyCliper and click 'Sync YT Secret -> Both Repos' to update YT_COOKIES_TXT."
+    "last_run_message": "alakh-sir-aura/47H01638-9w: All yt-dlp download strategies failed for https://www.youtube.com/watch?v=47H01638-9w: ERROR: [youtube] 47H01638-9w: Failed to extract any player response; please report this issue on  https://github.com/yt-dlp/y"
   },
   "clips": []
 }
